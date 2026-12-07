@@ -117,6 +117,12 @@ final class Data {
         return Api.text(ru.isEmpty() ? e.optString("title_en") : ru);
     }
 
+    static String episodeImage(JSONObject e) {
+        JSONObject shots = e.optJSONObject("screenshots");
+        String url = shots == null ? "" : shots.optString("small");
+        return "null".equals(url) ? "" : url.replaceFirst("^http://", "https://");
+    }
+
     static boolean sameTitle(JSONObject o, String title, int year, String originalKey) {
         int own = o.optInt("year");
         if (year > 0 && own > 0 && own != year) return false;

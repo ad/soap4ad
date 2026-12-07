@@ -3,6 +3,7 @@ package dev.ad.soap;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -17,7 +18,8 @@ final class Playback {
 
     private Playback() {}
 
-    static void start(Activity activity, Api api, int soapId, String title, JSONArray files, boolean fromStart) {
+    static void start(Activity activity, Api api, int soapId, String title, JSONObject episode, boolean fromStart) {
+        JSONArray files = episode.optJSONArray("files");
         JSONObject file = pickFile(activity, files, 0);
         if (file == null) {
             Toast.makeText(activity, "Нет доступных файлов", Toast.LENGTH_SHORT).show();
@@ -25,16 +27,56 @@ final class Playback {
         }
         new Thread(() -> {
             try {
-                JSONObject response = stream(api, soapId, file);
-                Intent intent = new Intent(activity, PlayerActivity.class).putExtra("url", response.optString("stream"))
-                    .putExtra("eid", file.optInt("eid")).putExtra("start", fromStart ? 0 : startMs(response)).putExtra("sid", soapId).putExtra("title", title);
-                activity.runOnUiThread(() -> activity.startActivity(intent));
+                launch(activity, api, soapId, title, episode, file, fromStart ? 0 : -1);
             } catch (Exception e) {
-                Log.w(TAG, "play failed: " + e.getMessage());
-                activity.runOnUiThread(() ->
-                    Toast.makeText(activity, "Не удалось запустить: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                playbackError(activity, e);
             }
         }).start();
+    }
+
+    static void resume(Activity activity, Api api, Uri uri) {
+        ContinueWatching.Episode key = ContinueWatching.Episode.fromLink(uri);
+        ContinueWatching.Entry entry = key == null ? null : ContinueWatching.saved(activity, key.sid());
+        if (entry == null || !key.equals(entry.episode())) {
+            Toast.makeText(activity, "Позиция просмотра не найдена", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new Thread(() -> {
+            try {
+                JSONArray episodes = api.object("/episodes/" + key.sid() + "?nodesc").getJSONArray("episodes");
+                for (JSONObject episode : Data.list(episodes)) {
+                    if (!key.equals(ContinueWatching.Episode.from(key.sid(), episode))) continue;
+                    JSONArray files = episode.optJSONArray("files");
+                    JSONObject file = PlayerActivity.fileOf(episode, entry.eid());
+                    if (file == null) file = pickFile(activity, files, 0);
+                    if (file == null) break;
+                    launch(activity, api, key.sid(), entry.title(), episode, file, entry.position());
+                    return;
+                }
+                throw new Exception("серия недоступна");
+            } catch (Exception e) {
+                playbackError(activity, e);
+            }
+        }).start();
+    }
+
+    private static void launch(Activity activity, Api api, int soapId, String title, JSONObject episode, JSONObject file,
+                               long position) throws Exception {
+        JSONObject response = stream(api, soapId, file);
+        Intent intent = new Intent(activity, PlayerActivity.class).putExtra("url", response.optString("stream"))
+            .putExtra("eid", file.optInt("eid")).putExtra("start", position < 0 ? startMs(response) : (int) position)
+            .putExtra("sid", soapId).putExtra("title", title).putExtra("season", episode.optInt("season", -1))
+            .putExtra("episode", episode.optInt("episode", -1)).putExtra("episodeTitle", Data.episodeTitle(episode))
+            .putExtra("art", Data.episodeImage(episode));
+        activity.runOnUiThread(() -> {
+            if (!activity.isFinishing() && !activity.isDestroyed()) activity.startActivity(intent);
+        });
+    }
+
+    private static void playbackError(Activity activity, Exception e) {
+        Log.w(TAG, "play failed: " + e.getMessage());
+        activity.runOnUiThread(() ->
+            Toast.makeText(activity, "Не удалось запустить: " + e.getMessage(), Toast.LENGTH_LONG).show());
     }
 
     static JSONObject stream(Api api, int soapId, JSONObject file) throws Exception {

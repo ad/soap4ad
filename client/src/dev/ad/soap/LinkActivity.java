@@ -18,7 +18,11 @@ public class LinkActivity extends Activity {
             String title = uri.getQueryParameter("title");
             title = title == null ? "" : title.trim();
             String year = uri.getQueryParameter("year");
-            if (sid != null) {
+            if ("resume".equals(uri.getHost())) {
+                if (Intent.ACTION_VIEW.equals(getIntent().getAction()) && "soap4ad".equals(uri.getScheme())) {
+                    next.putExtra("resume", uri.toString());
+                }
+            } else if (sid != null) {
                 next = new Intent(this, SoapActivity.class).putExtra("sid", Integer.parseInt(sid)).putExtra("title", title);
             } else if (movie != null) {
                 next = new Intent(this, MovieActivity.class).putExtra("id", Integer.parseInt(movie)).putExtra("title", title);

@@ -7,6 +7,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
 
     <application
         android:allowBackup="false"
@@ -14,6 +15,11 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Soap TV"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <provider
+            android:name=".ContinueProvider"
+            android:authorities="dev.ad.soap.continue"
+            android:exported="true" />
 
         <activity
             android:name=".MainActivity"
@@ -34,6 +40,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="soap4ad" android:host="open" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="soap4ad" android:host="resume" />
             </intent-filter>
         </activity>
 

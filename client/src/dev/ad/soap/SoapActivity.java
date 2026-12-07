@@ -23,7 +23,9 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
 
@@ -255,13 +257,16 @@ public class SoapActivity extends Activity {
     }
 
     private void mark(int index, Predicate<JSONObject> which, boolean watched) {
+        Set<ContinueWatching.Episode> completed = new HashSet<>();
         for (JSONObject e : episodes) {
             if (!which.test(e)) continue;
+            if (watched) completed.add(ContinueWatching.Episode.from(sid, e));
             try {
                 e.put("watched", watched ? 1 : 0);
             } catch (JSONException ignored) {
             }
         }
+        if (!completed.isEmpty()) ContinueWatching.remove(this, sid, completed::contains);
         buildSeasons();
         buildEpisodes(false);
         View row = episodeList.getChildAt(index);
@@ -354,12 +359,6 @@ public class SoapActivity extends Activity {
         return e.optInt("watched") == 1 && runtime > 0 && resume >= runtime * 0.85 ? 0 : resume;
     }
 
-    private static String shot(JSONObject e) {
-        JSONObject shots = e.optJSONObject("screenshots");
-        String url = shots == null ? "" : shots.optString("small");
-        return "null".equals(url) ? "" : url.replaceFirst("^http://", "https://");
-    }
-
     private View episodeRow(JSONObject e, int index) {
         int resume = resume(e);
         boolean watched = e.optInt("watched") == 1 && resume == 0;
@@ -411,14 +410,15 @@ public class SoapActivity extends Activity {
         textParams.setMargins(dp(16), 0, dp(16), 0);
         row.addView(text, textParams);
 
-        if (!shot(e).isEmpty()) {
+        String image = Data.episodeImage(e);
+        if (!image.isEmpty()) {
             ImageView frame = new ImageView(this);
             frame.setScaleType(ImageView.ScaleType.CENTER_CROP);
             frame.setBackground(shape(0xFF2A2A2A, 0, 6));
             frame.setClipToOutline(true);
             frame.setAlpha(watched ? 0.5f : 1f);
             row.addView(frame, new LinearLayout.LayoutParams(dp(96), dp(54)));
-            Images.load(frame, shot(e));
+            Images.load(frame, image);
         }
 
         // A fixed width keeps the frames of all rows in one column.
@@ -430,7 +430,7 @@ public class SoapActivity extends Activity {
             status.setTextColor(watched ? 0xFF6FBF73 : 0xFF8CB4E8);
         }
         row.addView(status, new LinearLayout.LayoutParams(dp(150), -2));
-        row.setOnClickListener(v -> Playback.start(this, api, sid, this.title.getText().toString(), e.optJSONArray("files"), watched));
+        row.setOnClickListener(v -> Playback.start(this, api, sid, this.title.getText().toString(), e, watched));
         row.setOnLongClickListener(v -> {
             marks(e, index);
             return true;

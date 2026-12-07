@@ -100,6 +100,8 @@ public class MainActivity extends Activity {
             return;
         }
         start();
+        String resume = getIntent().getStringExtra("resume");
+        if (resume != null) Playback.resume(this, api, android.net.Uri.parse(resume));
         String title = getIntent().getStringExtra("title");
         if (title != null) find(title, getIntent().getIntExtra("year", 0), getIntent().getStringExtra("type"));
     }
@@ -160,6 +162,7 @@ public class MainActivity extends Activity {
             }
         }).start();
         prefs.edit().clear().apply();
+        ContinueWatching.clear(this);
         Data.clear();
         Arrays.fill(screens, null);
         showLogin();

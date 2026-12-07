@@ -1,6 +1,7 @@
 package dev.ad.soap;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.app.AlertDialog;
 import android.net.Uri;
 import android.os.Bundle;
@@ -74,6 +75,7 @@ public class PlayerActivity extends Activity {
     private boolean held;
     private int previousQuality = -1;
     private boolean watched;
+    private long continuePosition = -1;
 
     private final Runnable hideOverlay = () -> overlay.setVisibility(TextView.GONE);
     private final Runnable hidePanel = () -> panel.setVisibility(View.GONE);
@@ -159,6 +161,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void play(String url, long startMs) {
+        continuePosition = -1;
         MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(url));
         // Movie streams are HLS under /hls/ with no .m3u8 suffix, so ExoPlayer cannot infer the type.
         if (url.contains("/hls/")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
@@ -200,13 +203,14 @@ public class PlayerActivity extends Activity {
         }).start();
     }
 
-    private static JSONObject fileOf(JSONObject episode, int eid) {
+    static JSONObject fileOf(JSONObject episode, int eid) {
         JSONArray files = episode.optJSONArray("files");
         for (JSONObject f : files == null ? List.<JSONObject>of() : Data.list(files)) if (f.optInt("eid") == eid) return f;
         return null;
     }
 
     private void ended() {
+        saveContinue(player.getDuration(), player.getDuration(), true);
         if (episode == null) {
             finish();
             return;
@@ -642,6 +646,7 @@ public class PlayerActivity extends Activity {
 
     private void togglePause() {
         player.setPlayWhenReady(!player.getPlayWhenReady());
+        if (!player.getPlayWhenReady()) saveTime();
         showPanel(player.getPlayWhenReady() ? "▶" : "❚❚  Пауза", player.getCurrentPosition());
     }
 
@@ -655,16 +660,39 @@ public class PlayerActivity extends Activity {
     private void saveTime() {
         long position = player.getCurrentPosition();
         long duration = player.getDuration();
-        if (duration > 0 && position >= duration * WATCHED_FRACTION) markWatched();
+        boolean finished = duration > 0 && position >= duration * WATCHED_FRACTION;
+        if (finished) markWatched();
+        saveContinue(position, duration, finished);
         long seconds = position / 1000;
         if (eid == 0 || seconds <= 0) return;
+        int fileId = eid;
         new Thread(() -> {
             try {
-                api.saveTime(eid, seconds);
+                api.saveTime(fileId, seconds);
             } catch (Exception e) {
                 Log.w(TAG, "savets failed: " + e.getMessage());
             }
         }).start();
+    }
+
+    private void saveContinue(long position, long duration, boolean finished) {
+        if (sid <= 0 || duration <= 0 || position == continuePosition && !finished) return;
+        Intent intent = getIntent();
+        ContinueWatching.Episode key = episode == null
+            ? new ContinueWatching.Episode(sid, intent.getIntExtra("season", -1), intent.getIntExtra("episode", -1))
+            : ContinueWatching.Episode.from(sid, episode);
+        if (!key.valid()) return;
+        continuePosition = position;
+        if (finished || position <= 120_000L) {
+            ContinueWatching.remove(this, sid, key::equals);
+            return;
+        }
+        String title = intent.getStringExtra("title");
+        if (title == null || title.trim().isEmpty()) return;
+        String episodeTitle = episode == null ? intent.getStringExtra("episodeTitle") : Data.episodeTitle(episode);
+        String art = episode == null ? intent.getStringExtra("art") : Data.episodeImage(episode);
+        ContinueWatching.save(this, new ContinueWatching.Entry(key, eid, title, episodeTitle, art,
+            position, duration, System.currentTimeMillis()));
     }
 
     private static String format(long ms) {
