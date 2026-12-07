@@ -42,7 +42,8 @@ final class SystemWatchNext {
         values.put(WatchNextPrograms.COLUMN_EPISODE_DISPLAY_NUMBER, Integer.toString(episode.number()));
         values.put(WatchNextPrograms.COLUMN_POSTER_ART_URI, entry.art().isEmpty() ? Api.cover(episode.sid()) : entry.art());
         values.put(WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS, entry.position());
-        values.put(WatchNextPrograms.COLUMN_DURATION_MILLIS, entry.duration());
+        if (entry.duration() > 0) values.put(WatchNextPrograms.COLUMN_DURATION_MILLIS, entry.duration());
+        else values.putNull(WatchNextPrograms.COLUMN_DURATION_MILLIS);
         values.put(WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS, entry.updated());
         values.put(WatchNextPrograms.COLUMN_INTENT_URI, new Intent(Intent.ACTION_VIEW, episode.link(), context, LinkActivity.class)
             .toUri(Intent.URI_INTENT_SCHEME));

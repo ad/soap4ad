@@ -683,7 +683,7 @@ public class PlayerActivity extends Activity {
             : ContinueWatching.Episode.from(sid, episode);
         if (!key.valid()) return;
         continuePosition = position;
-        if (finished || position <= 120_000L) {
+        if (finished || position <= ContinueWatching.MIN_POSITION_MS) {
             ContinueWatching.remove(this, sid, key::equals);
             return;
         }
@@ -692,7 +692,7 @@ public class PlayerActivity extends Activity {
         String episodeTitle = episode == null ? intent.getStringExtra("episodeTitle") : Data.episodeTitle(episode);
         String art = episode == null ? intent.getStringExtra("art") : Data.episodeImage(episode);
         ContinueWatching.save(this, new ContinueWatching.Entry(key, eid, title, episodeTitle, art,
-            position, duration, System.currentTimeMillis()));
+            position, duration, System.currentTimeMillis(), false));
     }
 
     private static String format(long ms) {

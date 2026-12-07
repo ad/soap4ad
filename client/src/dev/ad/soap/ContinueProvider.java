@@ -13,11 +13,14 @@ public final class ContinueProvider extends ContentProvider {
 
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
         if (!"dev.ad.tv".equals(getCallingPackage())) throw new SecurityException();
-        if (!ContinueWatching.URI.equals(uri)) throw new IllegalArgumentException();
+        if (!ContinueWatching.URI.equals(uri.buildUpon().clearQuery().build())) throw new IllegalArgumentException();
+        boolean includeUnknownDuration = uri.getBooleanQueryParameter("includeUnknownDuration", false);
+        ContinueHistory.refresh(getContext());
 
         MatrixCursor cursor = new MatrixCursor(new String[] {"sid", "season", "episode", "title", "art", "cover",
             "position", "duration", "uri"});
         for (ContinueWatching.Entry entry : ContinueWatching.list(getContext())) {
+            if (!includeUnknownDuration && entry.duration() <= 0) continue;
             ContinueWatching.Episode episode = entry.episode();
             cursor.addRow(new Object[] {episode.sid(), episode.season(), episode.number(), entry.title(), entry.art(),
                 Api.cover(episode.sid()), entry.position(), entry.duration(), episode.link().toString()});

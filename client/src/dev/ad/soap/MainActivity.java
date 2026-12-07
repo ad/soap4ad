@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        ContinueHistory.refresh(this);
         Update.check(this);
     }
 
@@ -174,11 +175,14 @@ public class MainActivity extends Activity {
         tabBar.setVisibility(View.VISIBLE);
         Arrays.fill(screens, null);
         showTab(0);
+        ContinueHistory.refresh(this);
         // Built early so the Profile tab opens with its data already loaded.
         screens[4] = new ProfileScreen(this);
     }
 
     void reload() {
+        ContinueWatching.clear(this);
+        ContinueHistory.refresh(this);
         // Focus left inside the removed screen would jump to another tab and switch to it mid-removal.
         tabViews[tab].requestFocus();
         Arrays.fill(screens, null);

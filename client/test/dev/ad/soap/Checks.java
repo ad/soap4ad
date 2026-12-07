@@ -2,6 +2,14 @@ package dev.ad.soap;
 
 public class Checks {
     public static void main(String[] args) {
+        ContinueWatching.Episode key = new ContinueWatching.Episode(1, 2, 3);
+        ContinueWatching.Entry local = new ContinueWatching.Entry(key, 1, "Series", "", "", 180_000, 900_000, 200, false);
+        ContinueWatching.Entry older = new ContinueWatching.Entry(key, 1, "Series", "", "", 130_000, 0, 100, true);
+        ContinueWatching.Entry newer = new ContinueWatching.Entry(key, 1, "Series", "", "", 220_000, 0, 300, true);
+        check(!local.accepts(older, 250) && local.accepts(newer, 250), "newer playback takes precedence");
+        check(!local.accepts(newer, 150), "an in-flight refresh preserves local progress");
+        check(!local.removed(400).accepts(newer, 450), "an older server row cannot restore a removed episode");
+        check(newer.withKnownDuration(local).duration() == 900_000, "keep duration measured on the player");
         check(Data.norm("Ёлки 2: Новый год!").equals(Data.norm("елки 2 новый год")), "norm folds case, ё and punctuation");
         check(!Data.norm("11.22.63").equals(Data.norm("11.22.64")), "norm keeps digits");
         check(Playback.translateName(4).equals("Перевод") && Playback.translateName(9).equals("Вариант 9"), "translate names");
